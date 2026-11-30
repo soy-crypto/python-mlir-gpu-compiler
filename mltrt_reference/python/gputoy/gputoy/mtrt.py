@@ -84,11 +84,20 @@ def run_executable(path, *inputs, device=0):
     count = signature.get_num_input_args()
     if len(inputs) != count:
         raise ValueError(f"@main requires {count} inputs, got {len(inputs)}")
-    dps_output = signature.get_num_output_args() == 1 and signature.get_num_results() == 0
-    returned_output = signature.get_num_output_args() == 0 and signature.get_num_results() == 1
-    if not (dps_output or returned_output):
-        raise ValueError("This runner requires one @main output")
-    output_type = signature.get_arg(count) if dps_output else signature.get_result(0)
+    outputs = signature.get_num_output_args()
+    results = signature.get_num_results()
+    if (outputs, results) == (1, 0):
+        output_type = signature.get_arg(count)
+        supply_output = True
+    elif (outputs, results) == (0, 1):
+        output_type = signature.get_result(0)
+        supply_output = False
+    elif (outputs, results) == (1, 1) and signature.get_num_args() == count:
+        # ABI v1 counts the same output twice. undef=[0] needs a caller buffer.
+        output_type = signature.get_result(0)
+        supply_output = "undef=[1]" not in str(signature)
+    else:
+        raise ValueError(f"This runner requires one @main output: {signature}")
     output_shape, output_on_device = _buffer_spec(runtime, output_type, "output")
 
     arrays, locations = [], []
@@ -115,7 +124,7 @@ def run_executable(path, *inputs, device=0):
             buffer = client.create_memref(array.data, device=gpu if on_device else None, stream=stream)
             runtime_inputs.append(buffer)
 
-        if dps_output:
+        if supply_output:
             output = client.create_memref(
                 shape=list(output_shape), dtype=runtime.ScalarTypeCode.f32,
                 device=gpu if output_on_device else None, stream=stream,
