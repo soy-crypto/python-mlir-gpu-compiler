@@ -54,10 +54,10 @@ In `examples/mlp.py`, use the first layer's result as the second layer's input:
 
 ```python
 hidden = relu(x @ w1 + b1)
-output = relu(hidden @ w2 + b2)
+output = hidden @ w2 + b2
 ```
 
-Predict the hidden buffer shape before running `python3 examples/mlp.py`. With eight input examples, the first layer writes an 8×32 activation. In the TileGPU plan, the next kernel reads that buffer. In the TensorRT plan, the activation stays inside the engine.
+Predict the hidden buffer shape before running `python3 examples/mlp.py`. With eight input examples, the first layer writes an 8×32 activation. In the TileGPU plan, the second GEMM reads that buffer, then a standalone bias kernel produces the signed output. In the TensorRT plan, the activation stays inside the engine.
 
 After the GPU setup above, run `python3 demo/verify_reference.py --only mlp --sm sm_86` (change the architecture for your device). It checks both GPU paths against NumPy, including reloading the serialized TensorRT engine in a fresh process. The full acceptance command includes this example after the six milestones.
 

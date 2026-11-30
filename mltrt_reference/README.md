@@ -1,6 +1,6 @@
 # TileGPU study compiler
 
-Start with two Python expressions, then combine them into a two-layer MLP running on an NVIDIA GPU.
+[Run the MLIR-TensorRT examples](docs/mlir-tensorrt.md) for the StableHLO frontend, TensorRT compiler path and upstream Executor. The original teaching backend below uses its own manifest and Python runtime. Both paths start with the same small Python graph.
 
 - `a @ b` teaches GEMM verification, shared-memory tiling and cuBLAS dispatch.
 - `relu(a @ b + bias)` teaches fusion, TensorRT engine building and execution across two backends.
@@ -21,9 +21,9 @@ The first command prints a rectangular GEMM in MLIR. The second prints the unfus
 
 ## Try the two-layer MLP
 
-Run `python3 examples/mlp.py` to inspect both execution plans on a CPU. Layer 1 transforms 16 input features into 32 hidden features. Layer 2 transforms those into 8 outputs. Both layers add a column bias and apply ReLU.
+Run `python3 examples/mlp.py` to inspect both execution plans on a CPU. Layer 1 transforms 16 input features into 32 hidden features. Layer 2 transforms those into 8 outputs. Both layers add a column bias. Only the hidden layer applies ReLU, so the model can return negative values.
 
-On a configured GPU host, `python3 demo/verify_reference.py --only mlp` checks both implementations against the same NumPy result. TileGPU emits one fused kernel per layer. TensorRT groups all six operations into one engine. See the [setup and rebuild guide](docs/rebuild.md).
+On a configured GPU host, `python3 demo/verify_reference.py --only mlp` checks both implementations against the same NumPy result. The study backend fuses the hidden layer and emits separate final GEMM and bias kernels. TensorRT can group all five graph operations into one engine. See the [setup and rebuild guide](docs/rebuild.md).
 
 ## The six milestones
 

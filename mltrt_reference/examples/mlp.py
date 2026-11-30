@@ -15,14 +15,14 @@ def build_mlp():
     b2 = Tensor("b2", (8,))
 
     hidden = relu(x @ w1 + b1)
-    output = relu(hidden @ w2 + b2)
+    output = hidden @ w2 + b2
     return output
 
 
 if __name__ == "__main__":
     output = build_mlp()
     print("Layer 1: (8, 16) @ (16, 32) + bias -> ReLU -> (8, 32)")
-    print("Layer 2: (8, 32) @ (32, 8) + bias -> ReLU ->", output.shape)
+    print("Layer 2: (8, 32) @ (32, 8) + bias ->", output.shape)
     for backend in ("tilegpu", "auto"):
         print(f"\nExecution plan with backend={backend!r}:")
         for step in make_plan(output, backend=backend)["steps"]:

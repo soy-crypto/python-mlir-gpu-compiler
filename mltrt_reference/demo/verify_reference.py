@@ -237,15 +237,18 @@ def mlp(config, folder):
     graph = build_mlp()
     feeds = sample(x=(8, 16), w1=(16, 32), b1=(32,), w2=(32, 8), b2=(8,))
     hidden = np.maximum(feeds["x"] @ feeds["w1"] + feeds["b1"], 0)
-    expected = np.maximum(hidden @ feeds["w2"] + feeds["b2"], 0)
-    layer_ops = ["matmul", "add_bias", "relu"]
+    expected = hidden @ feeds["w2"] + feeds["b2"]
+    require(np.any(expected < 0), "use a fixture with negative final outputs")
+    hidden_ops = ["matmul", "add_bias", "relu"]
+    final_ops = ["matmul", "add_bias"]
 
     package = folder / "mlp-tilegpu"
     steps = build(graph, package, config, backend="tilegpu")
-    require(len(steps) == 2, "expected one fused TileGPU kernel per layer")
+    expected_groups = [hidden_ops, ["matmul"], ["add_bias"]]
+    require([[op["op"] for op in step["ops"]] for step in steps] == expected_groups,
+            "expected a fused hidden layer, a second GEMM and an output bias")
     for step in steps:
         launch_geometry(single_native_ir([step], package))
-        require([op["op"] for op in step["ops"]] == layer_ops, "expected a fused MLP layer")
     hidden_id, = steps[0]["outputs"]
     require(steps[1]["ops"][0]["inputs"][0] == hidden_id, "layer 2 must read layer 1's output")
     agree(run_package(package, feeds), expected)
@@ -253,9 +256,9 @@ def mlp(config, folder):
     package = folder / "mlp-tensorrt"
     steps = build(graph, package, config, backend="auto")
     require(len(steps) == 1, "expected both layers in one TensorRT engine")
-    check_engine(steps[0], package, layer_ops * 2)
+    check_engine(steps[0], package, hidden_ops + final_ops)
     agree(run_in_fresh_process(package, feeds, folder), expected)
-    print("PASS two-layer MLP: two TileGPU kernels and one reloaded TensorRT engine match NumPy.")
+    print("PASS two-layer MLP: TileGPU output and reloaded TensorRT output match NumPy.")
 
 
 def main():
