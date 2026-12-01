@@ -1,0 +1,13 @@
+// -----// IR Dump After ApplyWorkaroundsPass (tensorrt-apply-wars) //----- //
+tensorrt.module @trt_engines {
+  func.func @tensorrt_cluster(%arg0: tensor<32xf32>, %arg1: tensor<32x8xf32>, %arg2: tensor<8xf32>, %arg3: tensor<8x32xf32>) -> (tensor<8x8xf32> {tensorrt.shape_profile = #tensorrt.shape_profile<min = [8, 8], opt = [8, 8], max = [8, 8]>}) attributes {cluster.tensorrt} {
+    %0 = tensorrt.expand_rank %arg0 : tensor<32xf32> to tensor<1x32xf32>
+    %1 = tensorrt.element_wise <kSUM>(%arg3, %0 : tensor<8x32xf32>, tensor<1x32xf32>) -> tensor<8x32xf32>
+    %2 = tensorrt.activation {activationType = #tensorrt.activation_type<kRELU>} %1 : tensor<8x32xf32>
+    %3 = tensorrt.einsum {equation = "ba,ac->bc"} ins(%2, %arg1 : tensor<8x32xf32>, tensor<32x8xf32>) -> tensor<8x8xf32>
+    %4 = tensorrt.expand_rank %arg2 : tensor<8xf32> to tensor<1x8xf32>
+    %5 = tensorrt.element_wise <kSUM>(%3, %4 : tensor<8x8xf32>, tensor<1x8xf32>) -> tensor<8x8xf32>
+    return %5 : tensor<8x8xf32>
+  }
+}
+
